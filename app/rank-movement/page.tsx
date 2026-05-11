@@ -94,8 +94,11 @@ export default function RankMovement() {
                 }
 
                 if (data && data.length > 0) {
+                    // Filter out orphaned rows with no player data
+                    const validData = data.filter((item: any) => item.players?.full_name);
+
                     // Transform data
-                    const parsed = data.map((item: any, idx: number) => ({
+                    const parsed = validData.map((item: any, idx: number) => ({
                         rank: idx + 1,
                         name: item.players?.full_name || "",
                         fullName: item.players?.full_name || "",

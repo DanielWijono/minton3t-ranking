@@ -229,11 +229,12 @@ export default function Dashboard() {
 
                 // Find or create player
                 let playerId: string;
-                const { data: existingPlayer } = await supabase
+                const { data: existingPlayers } = await supabase
                     .from("players")
                     .select("id")
                     .eq("full_name", entry.name)
-                    .single();
+                    .limit(1);
+                const existingPlayer = existingPlayers?.[0] ?? null;
 
                 if (existingPlayer) {
                     playerId = existingPlayer.id;
