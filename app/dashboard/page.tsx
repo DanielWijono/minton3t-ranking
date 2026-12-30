@@ -216,6 +216,9 @@ function DashboardContent() {
                     <Link href="/dashboard/tournament" className="flex items-center justify-center px-10 py-4 min-w-[240px] text-lg rounded-xl font-bold transition-all border-2 border-[#2a3f5f] text-gray-400 hover:text-white hover:border-white">
                         Tournament
                     </Link>
+                    <Link href="/dashboard/players" className="flex items-center justify-center px-10 py-4 min-w-[240px] text-lg rounded-xl font-bold transition-all border-2 border-[#2a3f5f] text-gray-400 hover:text-white hover:border-white">
+                        Daftar Player
+                    </Link>
                     <Link href="/dashboard/players/new" className="flex items-center justify-center px-10 py-4 min-w-[240px] text-lg rounded-xl font-bold transition-all border-2 border-[#2a3f5f] text-gray-400 hover:text-white hover:border-white">
                         Tambah Player
                     </Link>

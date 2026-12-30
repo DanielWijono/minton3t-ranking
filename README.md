@@ -28,6 +28,8 @@ Apply [Step 36](supabase/migrations/Minton3T-Step36-PublicPageVisibility.sql), [
 
 Apply [Step 40](supabase/migrations/Minton3T-Step40-PlayerRegistration.sql) to Supabase before using **Tambah Player** in `/dashboard`. Registration assigns a private `101YYMMNNN` ID using the month in Asia/Jakarta. It starts at `001` for a month with no existing IDs and reserves IDs found in the player directory, registration aliases, and staged imports. The admin can register an existing unregistered profile without creating a second player.
 
+Apply [Step 41](supabase/migrations/Minton3T-Step41-PlayerDirectory.sql) to enable **Daftar Player**. The directory shows canonical profiles and their registration IDs to admins and supports searching by name or ID and filtering by registration status.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

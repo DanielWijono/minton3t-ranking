@@ -205,6 +205,7 @@ function AddPlayerForm() {
                 </div>
                 {error && <p role="alert" className={styles.saveError}>{error}</p>}
                 <div className={styles.actions}>
+                    {registered && <Link href="/dashboard/players" className={styles.directoryLink}>Lihat Daftar Player</Link>}
                     <button className={styles.save} type="submit" disabled={saving || Boolean(existing || nameError || nicknameError)}>
                         {saving && !existing ? "Menyimpan…" : "Simpan Player"}
                     </button>
