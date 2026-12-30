@@ -11,6 +11,7 @@ export default function Navbar() {
     const navLinks = [
         { name: "Leaderboard", href: "/" },
         { name: "Rank Movement", href: "/rank-movement" },
+        { name: "Points", href: "/points" },
     ];
 
     return (
@@ -24,7 +25,7 @@ export default function Navbar() {
 
                     {/* Desktop Menu - Centered */}
                     <div className="hidden md:flex absolute left-1/2 transform -translate-x-1/2">
-                        <div className="flex items-baseline" style={{ gap: '40px' }}>
+                        <div className="flex items-baseline" style={{ gap: '12px' }}>
                             {navLinks.map((link) => (
                                 <Link
                                     key={link.name}
@@ -33,7 +34,7 @@ export default function Navbar() {
                                         ? "text-[#d4a853]"
                                         : "text-gray-400 hover:text-white"
                                         }`}
-                                    style={{ padding: '8px 20px' }}
+                                    style={{ padding: '8px 12px' }}
                                 >
                                     {link.name}
                                 </Link>
@@ -48,7 +49,7 @@ export default function Navbar() {
                             type="button"
                             className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white focus:outline-none"
                             aria-controls="mobile-menu"
-                            aria-expanded="false"
+                            aria-expanded={isOpen}
                         >
                             <span className="sr-only">Open main menu</span>
                             {!isOpen ? (

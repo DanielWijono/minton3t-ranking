@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabaseClient";
+import { fetchLeaderboardFeed } from "@/lib/mintonApi";
 
 // Removed dummy data - will show loading state instead
 
@@ -43,6 +43,7 @@ export default function Home() {
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const filteredLeaderboard = leaderboardData.filter((player) =>
     (player.name && player.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -52,37 +53,19 @@ export default function Home() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch raw data joining stats and players
-        const { data, error } = await supabase
-          .from('leaderboard_stats')
-          .select(`
-            rating, 
-            tier, 
-            rank,
-            players (
-              username,
-              full_name,
-              initials,
-              alternate_name
-            )
-          `);
-
-        if (error) {
-          console.error("Supabase error:", error);
-          // Don't throw, just let it use dummy data if fetch fails (e.g. empty DB)
-          return;
-        }
+        // Read the canonical feed; the original leaderboard remains unchanged.
+        const data = await fetchLeaderboardFeed();
 
         if (data && data.length > 0) {
           // Transform Supabase shape to App shape
-          const parsed = data.map((item: any) => ({
-            rank: item.rank,
+          const parsed = data.map(item => ({
+            rank: item.rank as number | string,
             rating: item.rating,
             tier: item.tier,
-            username: item.players?.username,
-            name: item.players?.alternate_name || item.players?.full_name, // Prioritize alternate_name
-            fullName: item.players?.full_name,
-            initials: item.players?.initials || "XX"
+            username: item.username,
+            name: item.alternate_name || item.full_name, // Prioritize alternate_name
+            fullName: item.full_name,
+            initials: item.initials || "XX"
           }));
 
           // Sort by Rating Descending
@@ -115,6 +98,7 @@ export default function Home() {
         }
       } catch (e) {
         console.error("Failed to fetch leaderboard data", e);
+        setLoadError(e instanceof Error ? e.message : String(e));
       } finally {
         setIsLoading(false);
       }
@@ -138,6 +122,12 @@ export default function Home() {
         </div>
       </div>
     );
+  }
+
+  if (loadError) {
+    return <div className="min-h-screen bg-[#0c1929] p-8 text-white text-center" role="alert">
+      Unable to load leaderboard. {loadError}
+    </div>;
   }
 
   return (

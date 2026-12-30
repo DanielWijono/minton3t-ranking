@@ -3,16 +3,13 @@
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
-
-interface MVPEntry {
-    rank: number;
-    name: string;
-    alternateName?: string;
-    ratingGain: number;
-    eventsCount: number;
-    division: string;
-}
+import { importRankings } from "@/lib/mintonApi";
+import { parseLeaderboardRows, parseMvpRows, type LeaderboardUploadRow, type MvpUploadRow } from "@/lib/rankingImport";
+import { useIdentityReview } from "@/lib/useIdentityReview";
+import ImportIdentityReview from "@/app/components/ImportIdentityReview";
+import AdminAccess from "@/app/components/AdminAccess";
 
 interface Division {
     id: string;
@@ -21,17 +18,23 @@ interface Division {
 }
 
 export default function Dashboard() {
+    return <AdminAccess><DashboardContent /></AdminAccess>;
+}
+
+function DashboardContent() {
     const router = useRouter();
     // Dashboard Mode
     const [uploadType, setUploadType] = useState<"leaderboard" | "mvp">("leaderboard");
 
     // Leaderboard State
-    const [parsedData, setParsedData] = useState<any[]>([]);
+    const [parsedData, setParsedData] = useState<LeaderboardUploadRow[]>([]);
     const [fileName, setFileName] = useState("");
     const [isSyncing, setIsSyncing] = useState(false);
+    const leaderboardReview = useIdentityReview();
+    const mvpReview = useIdentityReview();
 
     // MVP State
-    const [mvpPreviewData, setMvpPreviewData] = useState<MVPEntry[]>([]);
+    const [mvpPreviewData, setMvpPreviewData] = useState<MvpUploadRow[]>([]);
     const [mvpFileName, setMvpFileName] = useState("");
     const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
     const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -66,56 +69,19 @@ export default function Dashboard() {
         if (file) processFile(file);
     };
 
-    const processFile = (file: File) => {
+    const processFile = async (file: File) => {
         setFileName(file.name);
-
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            const bstr = evt.target?.result;
-            const wb = XLSX.read(bstr, { type: "binary" });
-            const wsname = wb.SheetNames[0];
-            const ws = wb.Sheets[wsname];
-            // Get raw data
-            const data = XLSX.utils.sheet_to_json(ws);
-
-            // Transform logic
-            const transformed = data.map((row: any, idx: number) => {
-                // Parse Name for split
-                const rawName = row["NAME"] || "";
-                let username = rawName;
-                let fullName = rawName;
-
-                if (rawName.includes("/")) {
-                    const parts = rawName.split("/").map((s: string) => s.trim());
-                    username = parts[0]; // "HerKu (rovo)"
-                    fullName = parts[1]; // "HERRY KUHUELA"
-                }
-
-                // Initials generation
-                let initials = "";
-                const nameParts = username.split(" ");
-                if (nameParts.length >= 2) {
-                    initials = nameParts[0][0] + nameParts[1][0];
-                } else {
-                    initials = username.substring(0, 2);
-                }
-                initials = initials.toUpperCase();
-
-                return {
-                    id: idx, // Temp ID
-                    rank: row["RANK"],
-                    username, // Display Name
-                    name: username, // For compatibility
-                    fullName,
-                    initials,
-                    rating: row["RATING"],
-                    tier: row["DIVISION"],
-                };
-            });
-
-            setParsedData(transformed);
-        };
-        reader.readAsBinaryString(file);
+        setParsedData([]);
+        leaderboardReview.clear();
+        try {
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = parseLeaderboardRows(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet));
+            setParsedData(rows);
+            await leaderboardReview.prepare(rows);
+        } catch (error) {
+            alert(error instanceof Error ? error.message : String(error));
+        }
     };
 
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -143,43 +109,19 @@ export default function Dashboard() {
         if (file) processMVPFile(file);
     };
 
-    const processMVPFile = (file: File) => {
+    const processMVPFile = async (file: File) => {
         setMvpFileName(file.name);
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const data = event.target?.result;
-            const workbook = XLSX.read(data, { type: "binary" });
-            const sheetName = workbook.SheetNames[0];
-            const sheet = workbook.Sheets[sheetName];
-            const jsonData = XLSX.utils.sheet_to_json(sheet);
-
-            const entries: MVPEntry[] = jsonData.map((row: unknown) => {
-                const r = row as Record<string, unknown>;
-                const fullName = String(r["NAME"] || "");
-                let name = fullName;
-                let alternateName: string | undefined;
-
-                // Handle names like "HerKu (rovo) / HERRY KUHUELA"
-                if (fullName.includes(" / ")) {
-                    const parts = fullName.split(" / ");
-                    name = parts[0].trim();
-                    alternateName = parts[1].trim();
-                }
-
-                return {
-                    rank: Number(r["NO"]) || 0,
-                    name,
-                    alternateName,
-                    ratingGain: Number(r["RATING GAIN"]) || 0,
-                    eventsCount: Number(r["EVENT"]) || 0,
-                    division: String(r["DIVISION"] || "").trim().toUpperCase(),
-                };
-            });
-
-            setMvpPreviewData(entries);
-        };
-        reader.readAsBinaryString(file);
+        setMvpPreviewData([]);
+        mvpReview.clear();
+        try {
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = parseMvpRows(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet));
+            setMvpPreviewData(rows);
+            await mvpReview.prepare(rows);
+        } catch (error) {
+            alert(error instanceof Error ? error.message : String(error));
+        }
     };
 
     const handleMVPFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -187,101 +129,38 @@ export default function Dashboard() {
         if (file) processMVPFile(file);
     };
 
-    const handleMVPSync = async () => {
-        if (mvpPreviewData.length === 0) return;
+    const handleLeaderboardSync = async () => {
+        if (!leaderboardReview.ready || isSyncing) return;
+        if (!window.confirm(`Replace the entire leaderboard with ${leaderboardReview.payload.length} rows?`)) return;
         setIsSyncing(true);
-
         try {
-            // Find or create the period
-            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-            const periodName = `${monthNames[selectedMonth - 1]} ${selectedYear}`;
+            const result = await importRankings("leaderboard", leaderboardReview.payload);
+            alert(`Leaderboard synced: ${result.imported} entries, ${result.new_players} new players.`);
+            setParsedData([]);
+            setFileName("");
+            leaderboardReview.clear();
+            router.push("/");
+        } catch (error) {
+            console.error("Leaderboard import error", error);
+            alert("Sync failed: " + (error instanceof Error ? error.message : String(error)));
+        } finally {
+            setIsSyncing(false);
+        }
+    };
 
-            let periodId: string;
-
-            // Check if period exists
-            const { data: existingPeriod } = await supabase
-                .from("mvp_periods")
-                .select("id")
-                .eq("month", selectedMonth)
-                .eq("year", selectedYear)
-                .single();
-
-            if (existingPeriod) {
-                periodId = existingPeriod.id;
-                // Delete existing entries for this period
-                await supabase.from("mvp_entries").delete().eq("period_id", periodId);
-            } else {
-                // Create new period
-                const { data: newPeriod } = await supabase
-                    .from("mvp_periods")
-                    .insert({ name: periodName, month: selectedMonth, year: selectedYear })
-                    .select("id")
-                    .single();
-                periodId = newPeriod?.id;
-            }
-
-            // Process each entry
-            for (const entry of mvpPreviewData) {
-                // Find division
-                const division = divisions.find(
-                    (d) => d.name.toUpperCase() === entry.division.toUpperCase()
-                );
-
-                // Find or create player
-                let playerId: string;
-                const { data: existingPlayer } = await supabase
-                    .from("players")
-                    .select("id")
-                    .eq("full_name", entry.name)
-                    .single();
-
-                if (existingPlayer) {
-                    playerId = existingPlayer.id;
-                    // Update player with alternate name and division if needed
-                    await supabase
-                        .from("players")
-                        .update({
-                            alternate_name: entry.alternateName,
-                            division_id: division?.id,
-                        })
-                        .eq("id", playerId);
-                } else {
-                    // Create new player
-                    const { data: newPlayer } = await supabase
-                        .from("players")
-                        .insert({
-                            full_name: entry.name,
-                            username: entry.name.toLowerCase().replace(/\s+/g, "_"),
-                            initials: entry.name
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")
-                                .substring(0, 2)
-                                .toUpperCase(),
-                            alternate_name: entry.alternateName,
-                            division_id: division?.id,
-                        })
-                        .select("id")
-                        .single();
-                    playerId = newPlayer?.id;
-                }
-
-                // Create MVP entry
-                await supabase.from("mvp_entries").insert({
-                    period_id: periodId,
-                    player_id: playerId,
-                    rank: entry.rank,
-                    rating_gain: entry.ratingGain,
-                    events_count: entry.eventsCount,
-                });
-            }
-
-            alert("MVP Data synced successfully!");
+    const handleMVPSync = async () => {
+        if (!mvpReview.ready || isSyncing) return;
+        if (!window.confirm(`Replace MVP rankings for ${selectedMonth}/${selectedYear} with ${mvpReview.payload.length} rows?`)) return;
+        setIsSyncing(true);
+        try {
+            const result = await importRankings("mvp", mvpReview.payload, selectedYear, selectedMonth);
+            alert(`MVP synced: ${result.imported} entries, ${result.new_players} new players.`);
             setMvpPreviewData([]);
             setMvpFileName("");
-        } catch (error: any) {
-            console.error("Import error:", error);
-            alert("Failed to sync MVP data: " + error.message);
+            mvpReview.clear();
+        } catch (error) {
+            console.error("MVP import error", error);
+            alert("Failed to sync MVP data: " + (error instanceof Error ? error.message : String(error)));
         } finally {
             setIsSyncing(false);
         }
@@ -312,7 +191,7 @@ export default function Dashboard() {
                 </h1>
 
                 {/* Upload Type Selector */}
-                <div className="flex justify-center gap-8" style={{ marginBottom: "20px" }}>
+                <div className="flex flex-wrap justify-center gap-4" style={{ marginBottom: "20px" }}>
                     <button
                         onClick={() => setUploadType("leaderboard")}
                         className={`px-10 py-4 min-w-[240px] text-lg rounded-xl font-bold transition-all transform hover:scale-105 border-2 ${uploadType === "leaderboard"
@@ -331,6 +210,9 @@ export default function Dashboard() {
                     >
                         MVP
                     </button>
+                    <Link href="/dashboard/tournament" className="flex items-center justify-center px-10 py-4 min-w-[240px] text-lg rounded-xl font-bold transition-all border-2 border-[#2a3f5f] text-gray-400 hover:text-white hover:border-white">
+                        Tournament
+                    </Link>
                 </div>
 
                 {/* LEADERBOARD UPLOAD */}
@@ -362,7 +244,7 @@ export default function Dashboard() {
                                         </p>
                                         <p className="text-xs text-gray-500">.XLSX or .CSV files</p>
                                     </div>
-                                    <input type="file" className="hidden" accept=".xlsx, .csv" onChange={handleFileUpload} />
+                                    <input type="file" className="hidden" accept=".xlsx, .csv" disabled={isSyncing} onChange={handleFileUpload} />
                                 </label>
                             </div>
                             {fileName && <p className="mt-2 text-sm text-green-400">Selected: {fileName}</p>}
@@ -375,89 +257,14 @@ export default function Dashboard() {
                                     <h2 className="text-xl font-semibold">Preview Data ({parsedData.length} entries)</h2>
                                     <button
                                         className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                        disabled={isSyncing}
-                                        onClick={async () => {
-                                            setIsSyncing(true);
-                                            try {
-                                                // Step 1: Delete all leaderboard_stats first (no FK constraints on this table)
-                                                const { error: deleteStatsError } = await supabase
-                                                    .from('leaderboard_stats')
-                                                    .delete()
-                                                    .neq('player_id', '00000000-0000-0000-0000-000000000000');
-
-                                                if (deleteStatsError) throw new Error("Delete stats failed: " + deleteStatsError.message);
-
-                                                // Step 2: Upsert players (update existing, insert new)
-                                                const allPlayerIds: { username: string; id: string }[] = [];
-
-                                                for (const p of parsedData) {
-                                                    // Check if player exists
-                                                    const { data: existingPlayer } = await supabase
-                                                        .from('players')
-                                                        .select('id')
-                                                        .eq('username', p.username)
-                                                        .single();
-
-                                                    if (existingPlayer) {
-                                                        // Update existing player
-                                                        await supabase
-                                                            .from('players')
-                                                            .update({
-                                                                full_name: p.fullName,
-                                                                initials: p.initials,
-                                                            })
-                                                            .eq('id', existingPlayer.id);
-                                                        allPlayerIds.push({ username: p.username, id: existingPlayer.id });
-                                                    } else {
-                                                        // Insert new player
-                                                        const { data: newPlayer, error: insertError } = await supabase
-                                                            .from('players')
-                                                            .insert({
-                                                                username: p.username,
-                                                                full_name: p.fullName,
-                                                                initials: p.initials,
-                                                            })
-                                                            .select('id')
-                                                            .single();
-
-                                                        if (insertError) throw new Error("Insert player failed: " + insertError.message);
-                                                        if (newPlayer) allPlayerIds.push({ username: p.username, id: newPlayer.id });
-                                                    }
-                                                }
-
-                                                // Step 3: Insert new leaderboard stats
-                                                const statsToInsert = parsedData.map(row => {
-                                                    const player = allPlayerIds.find(p => p.username === row.username);
-                                                    if (!player) return null;
-                                                    return {
-                                                        player_id: player.id,
-                                                        rating: row.rating,
-                                                        tier: row.tier,
-                                                        rank: row.rank
-                                                    };
-                                                }).filter(s => s !== null);
-
-                                                const { error: statsError } = await supabase
-                                                    .from('leaderboard_stats')
-                                                    .insert(statsToInsert);
-
-                                                if (statsError) throw new Error("Insert stats failed: " + statsError.message);
-
-                                                alert("Leaderboard synced successfully to Supabase!");
-                                                setParsedData([]);
-                                                setFileName("");
-                                                router.push("/");
-                                            } catch (error: any) {
-                                                console.error("Sync error:", error);
-                                                alert("Failed to sync: " + error.message);
-                                            } finally {
-                                                setIsSyncing(false);
-                                            }
-                                        }}
+                                        disabled={isSyncing || !leaderboardReview.ready}
+                                        onClick={handleLeaderboardSync}
                                     >
                                         {isSyncing ? "Syncing..." : "Confirm Sync"}
                                     </button>
                                 </div>
+
+                                <ImportIdentityReview review={leaderboardReview} disabled={isSyncing} />
 
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm text-left text-gray-300">
@@ -546,7 +353,7 @@ export default function Dashboard() {
                                         </p>
                                         <p className="text-xs text-gray-500">.XLSX or .CSV files (Structure: No, Name, Rating Gain, Event, Division)</p>
                                     </div>
-                                    <input type="file" className="hidden" accept=".xlsx, .csv" onChange={handleMVPFileUpload} />
+                                    <input type="file" className="hidden" accept=".xlsx, .csv" disabled={isSyncing} onChange={handleMVPFileUpload} />
                                 </label>
                             </div>
                             {mvpFileName && <p className="mt-2 text-sm text-green-400">Selected: {mvpFileName}</p>}
@@ -561,12 +368,14 @@ export default function Dashboard() {
                                     </h2>
                                     <button
                                         className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                        disabled={isSyncing}
+                                        disabled={isSyncing || !mvpReview.ready}
                                         onClick={handleMVPSync}
                                     >
                                         {isSyncing ? "Syncing..." : "Confirm Sync"}
                                     </button>
                                 </div>
+
+                                <ImportIdentityReview review={mvpReview} disabled={isSyncing} />
 
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm text-left text-gray-300">

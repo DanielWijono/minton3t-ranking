@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchMvpFeed } from "@/lib/mintonApi";
 
 // Removed dummy data - will show loading state instead
 
@@ -49,6 +50,7 @@ export default function RankMovement() {
     const [isSearchActive, setIsSearchActive] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
     const [periodTitle, setPeriodTitle] = useState("");
 
     const filteredLeaderboard = leaderboardData.filter((player) =>
@@ -69,22 +71,25 @@ export default function RankMovement() {
                 }
 
                 // Try to fetch the target period (1 month before current)
-                let { data: latestPeriod } = await supabase
+                const { data: targetPeriod, error: periodError } = await supabase
                     .from('mvp_periods')
                     .select('id, name, month, year')
                     .eq('year', targetYear)
                     .eq('month', targetMonth)
                     .maybeSingle();
+                if (periodError) throw new Error(periodError.message);
+                let latestPeriod = targetPeriod;
 
                 // If not found, fallback to the latest existing period
                 if (!latestPeriod) {
-                    const { data: fallbackPeriods } = await supabase
+                    const { data: fallbackPeriods, error: fallbackError } = await supabase
                         .from('mvp_periods')
                         .select('id, name, month, year')
                         .order('year', { ascending: false })
                         .order('month', { ascending: false })
                         .limit(1);
-                        
+                    if (fallbackError) throw new Error(fallbackError.message);
+
                     if (fallbackPeriods && fallbackPeriods.length > 0) {
                         latestPeriod = fallbackPeriods[0];
                     }
@@ -103,36 +108,18 @@ export default function RankMovement() {
                 ];
                 setPeriodTitle(`${indonesianMonths[latestPeriod.month - 1]} ${latestPeriod.year}`);
 
-                // Fetch MVP entries with player data, sorted by rating_gain
-                const { data, error } = await supabase
-                    .from('mvp_entries')
-                    .select(`
-                        rank,
-                        rating_gain,
-                        events_count,
-                        players (
-                            full_name,
-                            alternate_name,
-                            initials,
-                            divisions (name, color)
-                        )
-                    `)
-                    .eq('period_id', latestPeriod.id)
-                    .order('rating_gain', { ascending: false });
-
-                if (error) {
-                    console.error("Supabase error:", error);
-                    return;
-                }
+                // Use canonical UUIDs and names while retaining every original MVP entry.
+                const data = await fetchMvpFeed(latestPeriod.id);
+                data.sort((a, b) => b.rating_gain - a.rating_gain || a.rank - b.rank);
 
                 if (data && data.length > 0) {
                     // Transform data
-                    const parsed = data.map((item: any, idx: number) => ({
-                        rank: idx + 1,
-                        name: item.players?.full_name || "",
-                        fullName: item.players?.full_name || "",
-                        initials: item.players?.initials || item.players?.full_name?.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase() || "XX",
-                        tier: item.players?.divisions?.name || "SILVER HAWK",
+                    const parsed = data.map((item, idx) => ({
+                        rank: (idx + 1) as number | string,
+                        name: item.full_name || "",
+                        fullName: item.full_name || "",
+                        initials: item.initials || item.full_name?.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase() || "XX",
+                        tier: item.division_name || "SILVER HAWK",
                         rating: item.rating_gain,
                         ratingChange: 0,
                         eventsCount: item.events_count
@@ -160,6 +147,7 @@ export default function RankMovement() {
                 }
             } catch (e) {
                 console.error("Failed to fetch leaderboard data", e);
+                setLoadError(e instanceof Error ? e.message : String(e));
             } finally {
                 setIsLoading(false);
             }
@@ -183,6 +171,12 @@ export default function RankMovement() {
                 </div>
             </div>
         );
+    }
+
+    if (loadError) {
+        return <div className="min-h-screen bg-[#0c1929] p-8 text-white text-center" role="alert">
+            Unable to load rank movement. {loadError}
+        </div>;
     }
 
     return (
