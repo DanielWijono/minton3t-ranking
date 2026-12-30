@@ -115,20 +115,24 @@ function RankMovementLeaderboard() {
 
                 // Use canonical UUIDs and names while retaining every original MVP entry.
                 const data = await fetchMvpFeed(latestPeriod.id);
-                data.sort((a, b) => b.rating_gain - a.rating_gain || a.rank - b.rank);
+                const namedEntries = data.filter(item => item.full_name?.trim() || item.alternate_name?.trim());
+                namedEntries.sort((a, b) => b.rating_gain - a.rating_gain || a.rank - b.rank);
 
-                if (data && data.length > 0) {
+                if (namedEntries.length > 0) {
                     // Transform data
-                    const parsed = data.map((item, idx) => ({
-                        rank: (idx + 1) as number | string,
-                        name: item.full_name || "",
-                        fullName: item.full_name || "",
-                        initials: item.initials || item.full_name?.split(" ").map((n: string) => n[0]).join("").substring(0, 2).toUpperCase() || "XX",
-                        tier: item.division_name || "SILVER HAWK",
-                        rating: item.rating_gain,
-                        ratingChange: 0,
-                        eventsCount: item.events_count
-                    }));
+                    const parsed = namedEntries.map((item, idx) => {
+                        const name = item.full_name?.trim() || item.alternate_name?.trim() || "";
+                        return {
+                            rank: (idx + 1) as number | string,
+                            name,
+                            fullName: name,
+                            initials: item.initials || name.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase() || "XX",
+                            tier: item.division_name || "SILVER HAWK",
+                            rating: item.rating_gain,
+                            ratingChange: 0,
+                            eventsCount: item.events_count
+                        };
+                    });
 
                     // Assign rank labels
                     parsed.forEach((p: any, idx: number) => {
