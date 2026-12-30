@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { PublicPage } from "@/app/components/PageVisibility";
 import { fetchEvents, fetchPointHistory, fetchPoints } from "@/lib/tournamentApi";
-import { accumulatePointHistory, displayName, formatPoints, getPointPodium, getPoints, isPublicPointEvent, rankPublicPoints, MULTIPLIERS, ROUNDS, type EventRow, type PointHistoryRow, type PointsRow, type RankedPointPlayer } from "@/lib/tournament";
+import { accumulatePointHistory, displayName, formatPoints, getPointPodium, getPoints, isPublicPointEvent, rankPublicPoints, ROUNDS, type EventRow, type PointHistoryRow, type PointsRow, type RankedPointPlayer } from "@/lib/tournament";
 import styles from "./Points.module.css";
 
 const avatarGradients = [
@@ -69,7 +71,15 @@ function PlayerHistory({ player, events, eventId, preview, onClose }: {player:Ra
                         <div className={styles.entryDetails}>
                             <span className={styles.entryDate}>{matchDate.format(new Date(`${entry.played_at}T00:00:00Z`))} · {entry.event.code}</span>
                             <div className={styles.entryResult}><strong>{entry.round}</strong><span className={styles.resultBadge} data-result={entry.result}>{entry.result==="bye"?"BYE":entry.result==="win"?"Menang":"Kalah"}</span>{entry.result!=="bye" && <span className={styles.entryScore}>{entry.score_for}–{entry.score_against}</span>}</div>
-                            <span className={styles.entryFormula}>{entry.result==="bye"?"Lolos otomatis ke R16":`${entry.result==="win"?2:1} × ${formatPoints(MULTIPLIERS[entry.round])}`}</span>
+                            <div className={styles.entryTeams}>
+                                <span className={styles.entryTeamLabel}>Partner</span>
+                                <strong>{entry.partner_name || "—"}</strong>
+                                {entry.result!=="bye" && <>
+                                    <span className={styles.entryTeamLabel}>Lawan</span>
+                                    <strong>{entry.opponent_a_name || "—"} &amp; {entry.opponent_b_name || "—"}</strong>
+                                </>}
+                            </div>
+                            {entry.result==="bye" && <span className={styles.entryFormula}>Lolos otomatis ke R16</span>}
                         </div>
                         <div className={styles.entryPoints}><strong>+{formatPoints(entry.points)}</strong><span>Total {formatPoints(entry.runningTotal)}</span></div>
                     </li>)}
@@ -80,6 +90,21 @@ function PlayerHistory({ player, events, eventId, preview, onClose }: {player:Ra
 }
 
 export default function PointsPage() {
+    if (process.env.NODE_ENV === "development") {
+        return <Suspense fallback={<main role="status" className="p-8 text-center text-gray-300">Memuat halaman…</main>}>
+            <DevelopmentPointsPage />
+        </Suspense>;
+    }
+    return <PublicPage setting="points_visible"><PointsLeaderboard /></PublicPage>;
+}
+
+function DevelopmentPointsPage() {
+    const searchParams = useSearchParams();
+    if (searchParams.get("preview")==="1") return <PointsLeaderboard demo key="preview" />;
+    return <PublicPage setting="points_visible"><PointsLeaderboard key="live" /></PublicPage>;
+}
+
+function PointsLeaderboard({demo = false}: {demo?: boolean}) {
     const [events, setEvents] = useState<EventRow[]>([]);
     const [rows, setRows] = useState<PointsRow[]>([]);
     const [event, setEvent] = useState("");
@@ -92,14 +117,13 @@ export default function PointsPage() {
 
     useEffect(() => {
         let active = true;
-        const demo = process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("preview")==="1";
-        const request = demo ? import("./previewData").then(module=>module.previewData) : Promise.all([fetchEvents(), fetchPoints()]).then(([events,rows])=>({events,rows,history:null}));
+        const request = process.env.NODE_ENV === "development" && demo ? import("./previewData").then(module=>module.previewData) : Promise.all([fetchEvents(), fetchPoints()]).then(([events,rows])=>({events,rows,history:null}));
         request
             .then(({events, rows, history}) => { if (active) { setEvents(events); setRows(rows); setPreview(history); } })
             .catch(e => { if (active) setError(e instanceof Error?e.message:String(e)); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, []);
+    }, [demo]);
 
     const publicEvents = events.filter(isPublicPointEvent).reverse();
     const ranked = rankPublicPoints(events,rows,event);
@@ -180,7 +204,7 @@ export default function PointsPage() {
             <details className={styles.rules}>
                 <summary>Aturan poin</summary>
                 <table><thead><tr><th>Babak</th><th>Menang</th><th>Kalah</th></tr></thead><tbody>
-                    {ROUNDS.map(round=><tr key={round}><td>{round}</td><td>+{formatPoints(getPoints(round,true))}</td><td>+{formatPoints(getPoints(round,false))}</td></tr>)}
+                    {ROUNDS.map(round=><tr key={round}><td>{round}</td><td>+{formatPoints(getPoints(true))}</td><td>+{formatPoints(getPoints(false))}</td></tr>)}
                 </tbody></table>
                 <p>BYE R32: +2 per pemain, tanpa tambahan jumlah main atau menang. Peringkat diurutkan berdasarkan poin, lalu jumlah menang.</p>
             </details>

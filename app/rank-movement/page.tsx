@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchMvpFeed } from "@/lib/mintonApi";
+import { PublicPage } from "@/app/components/PageVisibility";
 
 // Removed dummy data - will show loading state instead
 
@@ -45,6 +46,10 @@ const getAvatarGradient = (initials: string) => {
 };
 
 export default function RankMovement() {
+    return <PublicPage setting="rank_movement_visible"><RankMovementLeaderboard /></PublicPage>;
+}
+
+function RankMovementLeaderboard() {
     const [topThreePlayers, setTopThree] = useState<any[]>([]);
     const [leaderboardData, setLeaderboardData] = useState<any[]>([]);
     const [isSearchActive, setIsSearchActive] = useState(false);
@@ -211,7 +216,7 @@ export default function RankMovement() {
                 </header>
 
                 {/* Podium Section - Top 3 */}
-                <section className="relative" style={{ marginBottom: "30px" }}>
+                {topThreePlayers.length === 3 && <section className="relative" style={{ marginBottom: "30px" }}>
                     <div className="flex items-end justify-center gap-1 sm:gap-4 scale-90 sm:scale-100 origin-bottom">
                         {/* 2nd Place - Left */}
                         <div className="flex flex-col items-center w-[100px] sm:w-[130px]">
@@ -304,7 +309,7 @@ export default function RankMovement() {
                             </div>
                         </div>
                     </div>
-                </section>
+                </section>}
 
                 {/* Table Section */}
                 <section
@@ -376,6 +381,9 @@ export default function RankMovement() {
 
                     {/* Table Body */}
                     <div>
+                        {topThreePlayers.length === 0 && leaderboardData.length === 0 && (
+                            <p role="status" className="p-5 text-center text-sm text-gray-300">No rank movement entries yet.</p>
+                        )}
                         {filteredLeaderboard.map((player, index) => (
                             <div
                                 key={`${player.rank}-${index}`}

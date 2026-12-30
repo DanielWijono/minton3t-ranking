@@ -1,19 +1,18 @@
 export const ROUNDS = ["Prelim", "R32", "R16", "R8", "SF", "F"] as const;
 export type Round = typeof ROUNDS[number];
 export const ROUND_LABELS: Record<Round, string> = { Prelim: "Penyisihan", R32: "32 besar", R16: "16 besar", R8: "Perempat final", SF: "Semifinal", F: "Final" };
-export const MULTIPLIERS: Record<Round, number> = { Prelim: 1, R32: 1, R16: 1, R8: 1, SF: 1.5, F: 3 };
 export type EventRow = { id: string; code: string; name: string; event_date: string; created_at: string };
 export type Pair = { id: string; tournament_id: string; player_a_id: string; player_b_id: string };
 export type Match = { id: string; tournament_id: string; round: Round; played_at: string; pair_a_id: string; pair_b_id: string | null; score_a: number | null; score_b: number | null; is_bye: boolean; created_at: string };
 export type PointsRow = { tournament_id: string; player_id: string; full_name: string | null; alternate_name: string | null; username: string; played: number; wins: number; losses: number; byes: number; points: number };
-export type PointHistoryRow = { tournament_id: string; player_id: string; match_id: string; side: "A" | "B"; round: Round; played_at: string; created_at: string; score_for: number | null; score_against: number | null; result: "win" | "loss" | "bye"; points: number };
+export type PointHistoryRow = { tournament_id: string; player_id: string; match_id: string; side: "A" | "B"; round: Round; played_at: string; created_at: string; score_for: number | null; score_against: number | null; result: "win" | "loss" | "bye"; points: number; partner_name: string | null; opponent_a_name: string | null; opponent_b_name: string | null };
 export type MatchDraft = { round: Round; date: string; a: string; b: string; sa: string; sb: string; bye: boolean };
 
 export function jktDate() {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
 }
-export function getPoints(round: Round, won: boolean) {
-    return MULTIPLIERS[round] * (won ? 2 : 1);
+export function getPoints(won: boolean) {
+    return won ? 2 : 1;
 }
 export function formatPoints(points: number) {
     return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(points);

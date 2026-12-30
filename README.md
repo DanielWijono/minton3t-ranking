@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Public page visibility
+
+Apply [Step 36](supabase/migrations/Minton3T-Step36-PublicPageVisibility.sql), [Step 38](supabase/migrations/Minton3T-Step38-RankMovementVisibility.sql), and [Step 39](supabase/migrations/Minton3T-Step39-RequireVisiblePublicPage.sql) to Supabase before deploying the visibility feature. Admins can show or hide Leaderboard, Points, and Rank Movement under **Public page visibility** in `/dashboard`. At least one page must remain visible; both the admin UI and the database reject a change that would hide every page.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

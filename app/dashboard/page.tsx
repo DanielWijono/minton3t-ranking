@@ -10,6 +10,7 @@ import { parseLeaderboardRows, parseMvpRows, type LeaderboardUploadRow, type Mvp
 import { useIdentityReview } from "@/lib/useIdentityReview";
 import ImportIdentityReview from "@/app/components/ImportIdentityReview";
 import AdminAccess from "@/app/components/AdminAccess";
+import PageVisibilitySettings from "./PageVisibilitySettings";
 
 interface Division {
     id: string;
@@ -189,6 +190,8 @@ function DashboardContent() {
                 >
                     Admin Dashboard
                 </h1>
+
+                <PageVisibilitySettings />
 
                 {/* Upload Type Selector */}
                 <div className="flex flex-wrap justify-center gap-4" style={{ marginBottom: "20px" }}>

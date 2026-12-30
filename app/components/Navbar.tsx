@@ -3,16 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { usePageVisibility } from "./PageVisibility";
+import { isPageVisible, publicHome } from "@/lib/pageVisibility";
 
 export default function Navbar() {
     const [isOpen, setIsOpen] = useState(false);
     const pathname = usePathname();
+    const { visibility } = usePageVisibility();
 
     const navLinks = [
-        { name: "Leaderboard", href: "/" },
-        { name: "Rank Movement", href: "/rank-movement" },
-        { name: "Points", href: "/points" },
-    ];
+        { name: "Leaderboard", href: "/", visible: isPageVisible(visibility,"leaderboard_visible") },
+        { name: "Rank Movement", href: "/rank-movement", visible: isPageVisible(visibility,"rank_movement_visible") },
+        { name: "Points", href: "/points", visible: isPageVisible(visibility,"points_visible") },
+    ].filter(link => link.visible);
 
     return (
         <nav className="fixed top-0 w-full z-50 bg-[#1a2744]/90 backdrop-blur-sm border-b border-[#2a3f5f] text-white">
@@ -20,7 +23,7 @@ export default function Navbar() {
                 <div className="relative flex items-center justify-between h-16">
                     {/* Logo - Left */}
                     <div className="flex-shrink-0 font-bold text-xl tracking-wider text-[#d4a853]" style={{ marginLeft: '20px' }}>
-                        <Link href="/">MINTON3T</Link>
+                        <Link href={publicHome(visibility) ?? "/"} onClick={() => setIsOpen(false)}>MINTON3T</Link>
                     </div>
 
                     {/* Desktop Menu - Centered */}
@@ -43,7 +46,7 @@ export default function Navbar() {
                     </div>
 
                     {/* Mobile Menu Button */}
-                    <div className="flex md:hidden" style={{ marginRight: '20px' }}>
+                    {navLinks.length>0 && <div className="flex md:hidden" style={{ marginRight: '20px' }}>
                         <button
                             onClick={() => setIsOpen(!isOpen)}
                             type="button"
@@ -86,12 +89,12 @@ export default function Navbar() {
                                 </svg>
                             )}
                         </button>
-                    </div>
+                    </div>}
                 </div>
             </div>
 
             {/* Mobile Menu */}
-            {isOpen && (
+            {isOpen && navLinks.length>0 && (
                 <div className="md:hidden bg-[#162036] border-b border-[#2a3f5f]" id="mobile-menu">
                     <div className="px-6 py-6 space-y-4">
                         {navLinks.map((link) => (

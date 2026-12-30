@@ -11,9 +11,17 @@ let sequence = 0;
 function match(event: EventRow, round: Round, a: number[], b: number[], sa: number | null, sb: number | null) {
     const id = `demo-match-${++sequence}`;
     const time = `${event.event_date}T${String(8+sequence).padStart(2,"0")}:00:00Z`;
-    for (const [side, team, own, other] of [["A",a,sa,sb],["B",b,sb,sa]] as const) {
+    for (const [side, team, opponents, own, other] of [["A",a,b,sa,sb],["B",b,a,sb,sa]] as const) {
         const result = !b.length?"bye":Number(own)>Number(other)?"win":"loss";
-        for (const player of team) history.push({tournament_id:event.id,player_id:`demo-player-${player}`,match_id:id,side,round,played_at:event.event_date,created_at:time,score_for:own,score_against:other,result,points:getPoints(round,result!=="loss")});
+        for (const player of team) {
+            const partner = team.find(member=>member!==player);
+            history.push({
+                tournament_id:event.id,player_id:`demo-player-${player}`,match_id:id,side,round,
+                played_at:event.event_date,created_at:time,score_for:own,score_against:other,result,
+                points:getPoints(result!=="loss"),partner_name:partner===undefined?null:names[partner],
+                opponent_a_name:names[opponents[0]]??null,opponent_b_name:names[opponents[1]]??null,
+            });
+        }
     }
 }
 match(events[0],"Prelim",[0,1],[2,3],21,18);

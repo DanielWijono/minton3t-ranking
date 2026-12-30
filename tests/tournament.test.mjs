@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accumulatePointHistory, canEnterMatch, getPointPodium, getPoints, isPairUsed, isSamePair, reservedPlayerIds, ROUNDS, rankPoints, rankPublicPoints, validateMatch, jktDate, formatPoints } from "../lib/tournament.ts";
+import { accumulatePointHistory, canEnterMatch, getPointPodium, getPoints, isPairUsed, isSamePair, reservedPlayerIds, rankPoints, rankPublicPoints, validateMatch, jktDate, formatPoints } from "../lib/tournament.ts";
 
 const date = jktDate();
 const draft = { round:"Prelim",date,a:"pair-a",b:"pair-b",sa:"21",sb:"15",bye:false };
 const result = { id:"result",tournament_id:"event",round:"R32",played_at:date,pair_a_id:"pair-a",pair_b_id:"pair-b",score_a:21,score_b:15,is_bye:false,created_at:date };
 const row = { tournament_id:"event",player_id:"a",full_name:"A",alternate_name:null,username:"a",played:1,wins:1,losses:0,byes:0,points:2 };
 
-test("all tournament multipliers", () => {
-    assert.deepEqual(ROUNDS.map(r=>[getPoints(r,true),getPoints(r,false)]), [[2,1],[2,1],[2,1],[2,1],[3,1.5],[6,3]]);
-    assert.equal(formatPoints(1.5),"1,5");
+test("tournament points are independent of the round", () => {
+    assert.equal(getPoints(true),2);
+    assert.equal(getPoints(false),1);
+    assert.equal(formatPoints(getPoints(true)),"2");
 });
 test("no daily cap and no progression restriction", () => {
     assert.equal(validateMatch(draft,Array.from({length:8},(_,i)=>({...result,id:String(i),round:"Prelim"}))),"");
@@ -53,9 +54,9 @@ test("BYE is exclusive with R32 match; editing itself is allowed", () => {
     assert.notEqual(validateMatch({...bye,round:"R16"},[]),"");
 });
 test("individual points accumulate across events and ties share rank", () => {
-    const rows=[row,{...row,tournament_id:"event-2",points:1.5,wins:0,losses:1},{...row,player_id:"b",full_name:"B",points:3.5},{...row,player_id:"c",full_name:"C",points:3.5,wins:0},{...row,player_id:"d",full_name:"D",points:1}];
+    const rows=[row,{...row,tournament_id:"event-2",points:1,wins:0,losses:1},{...row,player_id:"b",full_name:"B",points:3},{...row,player_id:"c",full_name:"C",points:3,wins:0},{...row,player_id:"d",full_name:"D",points:1}];
     const ranked=rankPoints(rows);
-    assert.deepEqual(ranked.map(r=>[r.player_id,r.points,r.rank]),[["a",3.5,1],["b",3.5,1],["c",3.5,3],["d",1,4]]);
+    assert.deepEqual(ranked.map(r=>[r.player_id,r.points,r.rank]),[["a",3,1],["b",3,1],["c",3,3],["d",1,4]]);
     assert.equal(ranked[0].played,2);
 });
 test("public points exclude test events and zero-point participants", () => {
@@ -78,7 +79,7 @@ test("public points exclude test events and zero-point participants", () => {
 test("podium does not invent places with zero points, fewer than three players, or tied rankings", () => {
     const first = {...row,player_id:"a",points:6};
     const second = {...row,player_id:"b",points:3};
-    const third = {...row,player_id:"c",points:1.5};
+    const third = {...row,player_id:"c",points:1};
     assert.deepEqual(getPointPodium([]),[]);
     assert.deepEqual(getPointPodium(rankPoints([first,second])),[]);
     assert.deepEqual(getPointPodium(rankPoints([first,second,{...third,points:0}])),[]);
@@ -88,12 +89,13 @@ test("podium does not invent places with zero points, fewer than three players, 
 });
 test("point history calculates chronological cumulative scores and displays newest first",()=>{
     const events=[{id:"event",code:"OPEN-001",name:"Open",event_date:date,created_at:date},{id:"event-2",code:"OPEN-002",name:"Open 2",event_date:date,created_at:date},{id:"test",code:"test-001",name:"Test",event_date:date,created_at:date}];
-    const entry={tournament_id:"event",player_id:"a",match_id:"a",side:"A",round:"Prelim",played_at:date,created_at:`${date}T10:00:00Z`,score_for:21,score_against:10,result:"win",points:2};
-    const rows=[{...entry,match_id:"c",round:"F",result:"win",points:6,tournament_id:"event-2",created_at:`${date}T12:00:00Z`},entry,{...entry,match_id:"b",round:"SF",result:"loss",points:1.5,created_at:`${date}T11:00:00Z`},{...entry,match_id:"d",tournament_id:"test",points:100},{...entry,player_id:"b",points:100}];
+    const entry={tournament_id:"event",player_id:"a",match_id:"a",side:"A",round:"Prelim",played_at:date,created_at:`${date}T10:00:00Z`,score_for:21,score_against:10,result:"win",points:2,partner_name:"Partner A",opponent_a_name:"Opponent A",opponent_b_name:"Opponent B"};
+    const rows=[{...entry,match_id:"c",round:"F",result:"win",points:2,tournament_id:"event-2",created_at:`${date}T12:00:00Z`},entry,{...entry,match_id:"b",round:"SF",result:"loss",points:1,created_at:`${date}T11:00:00Z`},{...entry,match_id:"d",tournament_id:"test",points:100},{...entry,player_id:"b",points:100}];
     const result=accumulatePointHistory(events,rows,"a");
-    assert.equal(result.total,9.5);
-    assert.deepEqual(result.entries.map(e=>[e.match_id,e.runningTotal]),[["c",9.5],["b",3.5],["a",2]]);
-    assert.equal(accumulatePointHistory(events,rows,"a","event").total,3.5);
+    assert.equal(result.total,5);
+    assert.deepEqual(result.entries.map(e=>[e.match_id,e.runningTotal]),[["c",5],["b",3],["a",2]]);
+    assert.deepEqual(result.entries.map(e=>[e.partner_name,e.opponent_a_name,e.opponent_b_name]),Array(3).fill(["Partner A","Opponent A","Opponent B"]));
+    assert.equal(accumulatePointHistory(events,rows,"a","event").total,3);
     assert.deepEqual(accumulatePointHistory(events,rows,"a","test"),{total:0,entries:[]});
     assert.deepEqual(accumulatePointHistory(events,rows,"missing"),{total:0,entries:[]});
 });

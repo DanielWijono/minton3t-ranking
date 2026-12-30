@@ -7,7 +7,7 @@ import AdminAccess from "@/app/components/AdminAccess";
 import TournamentPointsTable from "@/app/components/TournamentPointsTable";
 import { fetchPlayerDirectory, resolvePlayers, type DirectoryPlayer } from "@/lib/mintonApi";
 import { addPair, createPlayer, editPair, fetchEvents, fetchMatches, fetchPairs, fetchPoints, removeResult, saveMatch } from "@/lib/tournamentApi";
-import { canEnterMatch, displayName, formatPoints, getPoints, isPairUsed, isSamePair, jktDate, MULTIPLIERS, reservedPlayerIds, ROUNDS, ROUND_LABELS, validateMatch, type EventRow, type Match, type MatchDraft, type Pair, type PointsRow } from "@/lib/tournament";
+import { canEnterMatch, displayName, formatPoints, getPoints, isPairUsed, isSamePair, jktDate, reservedPlayerIds, ROUNDS, ROUND_LABELS, validateMatch, type EventRow, type Match, type MatchDraft, type Pair, type PointsRow } from "@/lib/tournament";
 import styles from "../Tournament.module.css";
 
 type Tab = "match" | "pairs" | "history" | "points";
@@ -213,7 +213,7 @@ function EventContent({ code }: { code: string }) {
     const automaticPairForm = needsPairRegistration || (tab==="pairs" && !data.pairs.length);
     const invalid = validateMatch(draft,data.matches,edit);
     const aWins = !draft.bye && draft.sa!=="" && draft.sb!=="" && Number(draft.sa)!==Number(draft.sb) ? Number(draft.sa)>Number(draft.sb) : null;
-    const preview = (won:boolean|null) => won===null?"—":(won?"Menang +":"Kalah +")+formatPoints(getPoints(draft.round,won))+" / pemain";
+    const preview = (won:boolean|null) => won===null?"—":(won?"Menang +":"Kalah +")+formatPoints(getPoints(won))+" / pemain";
     const pairControl = (side:"a"|"b") => {
         const value=draft[side], search=side==="a"?pairSearchA:pairSearchB, setSearch=side==="a"?setPairSearchA:setPairSearchB;
         const options=sortedPairs.filter(p=>p.id===value || (p.id!==draft[side==="a"?"b":"a"] && normalize(pairName(p.id)).includes(normalize(search))));
@@ -284,8 +284,8 @@ function EventContent({ code }: { code: string }) {
                     <div className={styles.field}><label htmlFor="match-event">Kode event</label><select id="match-event" value={data.event.code} disabled={busy} onChange={e=>{if (!edit||window.confirm("Tinggalkan edit hasil ini?")) window.location.assign("/dashboard/tournament/"+e.target.value);}}>{data.events.map(e=><option key={e.id} value={e.code}>{e.code}</option>)}</select></div>
                     <div className={styles.field}><label htmlFor="match-date">Tanggal pertandingan</label><input id="match-date" type="date" value={draft.date} max={jktDate()} onChange={e=>update({date:e.target.value})} required disabled={busy}/></div>
                 </div>
-                <div className={styles.between}><span className={styles.fieldLabel}>Babak</span><span className={styles.gold}>{ROUND_LABELS[draft.round]} · ×{formatPoints(MULTIPLIERS[draft.round])}</span></div>
-                <div className={styles.rounds}>{ROUNDS.map(round=><button type="button" key={round} aria-pressed={draft.round===round} className={styles.round} onClick={()=>update({round,bye:round==="R32"&&draft.bye})} disabled={busy}><strong>{round}</strong><span>×{formatPoints(MULTIPLIERS[round])}</span></button>)}</div>
+                <div className={styles.between}><span className={styles.fieldLabel}>Babak</span><span className={styles.gold}>{ROUND_LABELS[draft.round]}</span></div>
+                <div className={styles.rounds}>{ROUNDS.map(round=><button type="button" key={round} aria-pressed={draft.round===round} className={styles.round} onClick={()=>update({round,bye:round==="R32"&&draft.bye})} disabled={busy}><strong>{round}</strong></button>)}</div>
                 {draft.round==="R32"&&<div className={styles.segment}><button type="button" aria-pressed={!draft.bye} onClick={()=>update({bye:false})} disabled={busy}>Pertandingan</button><button type="button" aria-pressed={draft.bye} onClick={()=>update({bye:true,b:"",sa:"",sb:""})} disabled={busy}>BYE ke R16</button></div>}
                 <div className={styles.matchCard}>
                     {draft.bye ? <>{pairControl("a")}<p className={styles.notice}>BYE R32 → R16. Masing-masing pemain menerima +2 poin tanpa hasil pertandingan.</p></> : <div className={styles.matchGrid}>
@@ -298,7 +298,7 @@ function EventContent({ code }: { code: string }) {
                     {pairForm}
                     <div className={styles.pointPreview}><span>Pasangan 1 <span className={styles.gold}>{draft.bye?"+2 / pemain":preview(aWins)}</span></span>{!draft.bye&&<span>Pasangan 2 <span className={styles.gold}>{preview(aWins===null?null:!aWins)}</span></span>}</div>
                 </div>
-                <div className={styles.matchFooter}><span className={styles.muted}>Menang +{formatPoints(getPoints(draft.round,true))} · Kalah +{formatPoints(getPoints(draft.round,false))}</span><button className={styles.primary} type="submit" disabled={busy||!!target||!!invalid}>{busy?"Menyimpan…":edit?"Simpan perubahan":"Simpan pertandingan"}</button></div>
+                <div className={styles.matchFooter}><span className={styles.muted}>Menang +{formatPoints(getPoints(true))} · Kalah +{formatPoints(getPoints(false))}</span><button className={styles.primary} type="submit" disabled={busy||!!target||!!invalid}>{busy?"Menyimpan…":edit?"Simpan perubahan":"Simpan pertandingan"}</button></div>
                 {invalid && draft.a && (draft.bye||draft.b) && (draft.bye||draft.sa!==""&&draft.sb!=="") && <p className={styles.caption} style={{marginTop:12}}>{invalid}</p>}
             </form>
         </section>}
@@ -322,8 +322,8 @@ function EventContent({ code }: { code: string }) {
         {tab==="history" && <section className={styles.card}>
             <div className={styles.between}><h2>Riwayat · {data.matches.length}</h2><select aria-label="Filter babak" className={styles.control} style={{width:"auto",marginBottom:14}} value={historyRound} onChange={e=>setHistoryRound(e.target.value)}><option value="">Semua babak</option>{ROUNDS.map(r=><option key={r}>{r}</option>)}</select></div>
             {!data.matches.filter(m=>!historyRound||m.round===historyRound).length?<p className={styles.empty}>Belum ada hasil pertandingan.</p>:<div className={styles.history}>{[...data.matches].reverse().filter(m=>!historyRound||m.round===historyRound).map(m=><article className={styles.historyRow} key={m.id}>
-                <div className={styles.between}><span className={styles.eventCode}>{m.round} · ×{formatPoints(MULTIPLIERS[m.round])}</span><span className={styles.caption}>{m.played_at.split("-").reverse().join("/")}</span></div>
-                {m.is_bye?<strong>{pairName(m.pair_a_id)} · BYE ke R16 <span className={styles.gold}>+2 / pemain</span></strong>:<div className={styles.historyScore}><span>{pairName(m.pair_a_id)}<br/><small className={styles.gold}>+{formatPoints(getPoints(m.round,m.score_a!>m.score_b!))} / pemain</small></span><strong>{m.score_a} : {m.score_b}</strong><span>{pairName(m.pair_b_id)}<br/><small className={styles.gold}>+{formatPoints(getPoints(m.round,m.score_b!>m.score_a!))} / pemain</small></span></div>}
+                <div className={styles.between}><span className={styles.eventCode}>{m.round}</span><span className={styles.caption}>{m.played_at.split("-").reverse().join("/")}</span></div>
+                {m.is_bye?<strong>{pairName(m.pair_a_id)} · BYE ke R16 <span className={styles.gold}>+2 / pemain</span></strong>:<div className={styles.historyScore}><span>{pairName(m.pair_a_id)}<br/><small className={styles.gold}>+{formatPoints(getPoints(m.score_a!>m.score_b!))} / pemain</small></span><strong>{m.score_a} : {m.score_b}</strong><span>{pairName(m.pair_b_id)}<br/><small className={styles.gold}>+{formatPoints(getPoints(m.score_b!>m.score_a!))} / pemain</small></span></div>}
                 <div className={styles.row}><button className={styles.smallButton} disabled={busy} onClick={()=>editMatch(m)}>Edit</button><button className={styles.smallButton} disabled={busy} onClick={()=>remove(m.id,"match")}>Hapus</button></div>
             </article>)}</div>}
         </section>}

@@ -132,7 +132,7 @@
 .historyEntry { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; border-bottom: 1px solid #2a3f5f; }
 .historyEntry:last-child { border-bottom: none; }
 .historyEntry:nth-child(odd) { background: #1a2744; }
-.entryDetails { display: grid; gap: 6px; min-width: 0; }
+.entryDetails { display: grid; gap: 6px; min-width: 0; flex: 1; }
 .entryDate, .entryFormula { font-size: 11px; line-height: 1.4; color: #a0aec0; overflow-wrap: anywhere; }
 .entryResult { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .entryResult strong { font-weight: 700; }
@@ -140,6 +140,9 @@
 .resultBadge[data-result="win"] { color: #9ce5b9; background: #235b4866; }
 .resultBadge[data-result="bye"] { color: #e8c674; background: #66542e66; }
 .entryScore { color: #d3dbe6; font-variant-numeric: tabular-nums; }
+.entryTeams { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; align-items: baseline; font-size: 12px; line-height: 1.5; }
+.entryTeamLabel { color: #a0aec0; }
+.entryTeams strong { color: #eef3fb; font-weight: 600; overflow-wrap: anywhere; }
 .entryPoints { display: grid; gap: 6px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
 .entryPoints strong { color: #e8c674; font-size: 19px; font-weight: 750; }
 .entryPoints span { color: #a0aec0; font-size: 11px; }

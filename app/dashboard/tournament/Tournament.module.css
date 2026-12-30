@@ -42,9 +42,7 @@
 .rounds { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; margin: 10px 0 20px; }
 .round { background: #19273e; border: 1px solid #354761; border-radius: 10px; color: #eef3fb; min-height: 68px; display: grid; place-content: center; gap: 3px; text-align: center; cursor: pointer; }
 .round strong { font-size: 16px; }
-.round span { color: #b3c1d4; font-size: 12px; }
 .round[aria-pressed=true] { background: #e0b668; color: #101a28; border-color: #e0b668; }
-.round[aria-pressed=true] span { color: #3c352b; }
 .segment { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
 .segment button { min-height: 45px; border: 1px solid #354761; color: #aab9ce; background: transparent; border-radius: 9px; cursor: pointer; font-size: 14px; font-weight: 600; }
 .segment button[aria-pressed=true] { color: #e8c674; border-color: #e0b668; background: #292d36; }
