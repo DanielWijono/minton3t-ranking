@@ -228,10 +228,10 @@ function DashboardContent() {
                 {uploadType === "leaderboard" && (
                     <>
                         <div
-                            className="bg-[#162036] p-6 rounded-xl border border-[#2a3f5f]"
+                            className="bg-[#162036] p-6! rounded-xl border border-[#2a3f5f]"
                             style={{ marginBottom: "48px" }}
                         >
-                            <h2 className="text-xl font-semibold mb-8">
+                            <h2 className="text-xl font-semibold mb-4!">
                                 Upload Leaderboard Excel
                             </h2>
                             <div className="flex items-center gap-4">
@@ -308,15 +308,15 @@ function DashboardContent() {
                 {uploadType === "mvp" && (
                     <>
                         <div
-                            className="bg-[#162036] p-6 rounded-xl border border-[#2a3f5f]"
+                            className="bg-[#162036] p-6! rounded-xl border border-[#2a3f5f]"
                             style={{ marginBottom: "48px" }}
                         >
-                            <h2 className="text-xl font-semibold mb-6">
+                            <h2 className="text-xl font-semibold mb-4!">
                                 Upload MVP Excel
                             </h2>
 
                             {/* Date Selectors */}
-                            <div className="flex gap-4 mb-6">
+                            <div className="flex gap-4 mb-4!">
                                 <div>
                                     <label className="block text-sm text-gray-400 mb-1">Month</label>
                                     <select
