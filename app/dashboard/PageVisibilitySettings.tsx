@@ -31,7 +31,7 @@ export default function PageVisibilitySettings() {
         }
     }
 
-    return <section aria-labelledby="page-visibility-heading" className="mb-8 rounded-xl border border-[#2a3f5f] bg-[#162036] p-5">
+    return <section aria-labelledby="page-visibility-heading" className="mb-10! rounded-xl border border-[#2a3f5f] bg-[#162036] p-5!">
         <h2 id="page-visibility-heading" className="text-lg font-semibold">Public page visibility</h2>
         <fieldset disabled={!visibility || loadError || saving} aria-labelledby="page-visibility-heading" aria-describedby="visibility-rule" className="mt-2 flex flex-wrap gap-x-6">
             {pages.map(({ label, setting }) => {
