@@ -2,10 +2,11 @@
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE SCHEMA minton_sync;
+CREATE TABLE public.divisions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
 CREATE TABLE public.players (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   username text NOT NULL UNIQUE, full_name text, alternate_name text, initials text,
-  division_id uuid, registered_id text, registered_name text
+  division_id uuid REFERENCES public.divisions(id), registered_id text, registered_name text
 );
 CREATE VIEW minton_sync.canonical_player_directory AS SELECT * FROM public.players;
 CREATE VIEW minton_sync.canonical_player_lookup AS SELECT id original_player_id,id canonical_player_id,username,full_name,alternate_name FROM public.players;

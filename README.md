@@ -24,6 +24,10 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 Apply [Step 36](supabase/migrations/Minton3T-Step36-PublicPageVisibility.sql), [Step 38](supabase/migrations/Minton3T-Step38-RankMovementVisibility.sql), and [Step 39](supabase/migrations/Minton3T-Step39-RequireVisiblePublicPage.sql) to Supabase before deploying the visibility feature. Admins can show or hide Leaderboard, Points, and Rank Movement under **Public page visibility** in `/dashboard`. At least one page must remain visible; both the admin UI and the database reject a change that would hide every page.
 
+## Player registration
+
+Apply [Step 40](supabase/migrations/Minton3T-Step40-PlayerRegistration.sql) to Supabase before using **Tambah Player** in `/dashboard`. Registration assigns a private `101YYMMNNN` ID using the month in Asia/Jakarta. It starts at `001` for a month with no existing IDs and reserves IDs found in the player directory, registration aliases, and staged imports. The admin can register an existing unregistered profile without creating a second player.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
